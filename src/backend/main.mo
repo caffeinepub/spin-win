@@ -74,9 +74,9 @@ actor {
       case (?_) {};
     };
 
-    // Get or create user profile
+    // Get or create user profile (auto-create with default username if not set yet)
     let currentProfile = switch (profiles.get(caller)) {
-      case (null) { Runtime.trap("User profile does not exist. Please create a profile first.") };
+      case (null) { { username = "Player"; score = 0.0 } };
       case (?profile) { profile };
     };
 

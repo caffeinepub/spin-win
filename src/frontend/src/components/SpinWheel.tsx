@@ -51,10 +51,10 @@ export default function SpinWheel({
 }: SpinWheelProps) {
   const [rotation, setRotation] = useState(0);
   const currentRotationRef = useRef(0);
+  const wheelRef = useRef<SVGSVGElement>(null);
 
   const spin = useCallback(() => {
     if (isSpinning) return;
-    setIsSpinning(true);
 
     const winningIndex = Math.floor(Math.random() * NUM_SEGMENTS);
     const fullRotations = (5 + Math.floor(Math.random() * 6)) * 360;
@@ -65,6 +65,18 @@ export default function SpinWheel({
       landingOffset -
       (currentRotationRef.current % 360);
 
+    // Apply rotation first without transition, then enable transition on next frame
+    // to avoid React batching the transition + transform change into one render
+    // which causes browsers to skip the animation.
+    const el = wheelRef.current;
+    if (el) {
+      el.style.transition = "none";
+      // Force a reflow so the browser registers the "none" transition
+      void el.getBoundingClientRect();
+      el.style.transition = "transform 4s cubic-bezier(0.17, 0.67, 0.12, 0.99)";
+    }
+
+    setIsSpinning(true);
     setRotation(newRotation);
     currentRotationRef.current = newRotation;
 
@@ -99,6 +111,7 @@ export default function SpinWheel({
       {/* Wheel */}
       <div className="wheel-glow relative">
         <svg
+          ref={wheelRef}
           width="300"
           height="300"
           viewBox="0 0 300 300"
@@ -106,9 +119,8 @@ export default function SpinWheel({
           aria-label="Spin wheel"
           style={{
             transform: `rotate(${rotation}deg)`,
-            transition: isSpinning
-              ? "transform 4s cubic-bezier(0.17, 0.67, 0.12, 0.99)"
-              : "none",
+            transition: "transform 4s cubic-bezier(0.17, 0.67, 0.12, 0.99)",
+            willChange: "transform",
           }}
         >
           <title>Spin wheel</title>

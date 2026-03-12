@@ -1,22 +1,43 @@
 import { LogOut, Star } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useInternetIdentity } from "../hooks/useInternetIdentity";
-import { useSpin, useSpinHistory, useUserProfile } from "../hooks/useQueries";
+import {
+  useSaveProfile,
+  useSpin,
+  useSpinHistory,
+  useUserProfile,
+} from "../hooks/useQueries";
 import SpinHistory from "./SpinHistory";
 import SpinWheel from "./SpinWheel";
 
+const PENDING_USERNAME_KEY = "spinwin_pending_username";
+
 export default function GameScreen() {
   const { clear, identity } = useInternetIdentity();
-  const { data: profile } = useUserProfile();
+  const { data: profile, isLoading: profileLoading } = useUserProfile();
   const { data: history = [], isLoading: historyLoading } = useSpinHistory();
   const spinMutation = useSpin();
+  const saveProfileMutation = useSaveProfile();
 
   const [isSpinning, setIsSpinning] = useState(false);
   const [resultMessage, setResultMessage] = useState<string | null>(null);
   const [resultPositive, setResultPositive] = useState(true);
   const scoreRef = useRef<HTMLDivElement>(null);
+
+  // Save pending username from registration once profile is loaded and missing
+  useEffect(() => {
+    if (profileLoading) return;
+    const pendingUsername = sessionStorage.getItem(PENDING_USERNAME_KEY);
+    if (pendingUsername && !profile) {
+      sessionStorage.removeItem(PENDING_USERNAME_KEY);
+      saveProfileMutation.mutate({ username: pendingUsername, score: 0 });
+    } else if (pendingUsername && profile) {
+      // Profile already exists (returning user), just clear pending
+      sessionStorage.removeItem(PENDING_USERNAME_KEY);
+    }
+  }, [profile, profileLoading, saveProfileMutation.mutate]);
 
   const handleSpinEnd = async (value: number) => {
     try {
@@ -119,7 +140,11 @@ export default function GameScreen() {
                     : "0 0 20px rgba(255,71,87,0.5)",
               }}
             >
-              {score >= 0 ? `+${score.toFixed(2)}` : score.toFixed(2)}
+              {profileLoading
+                ? "..."
+                : score >= 0
+                  ? `+${score.toFixed(2)}`
+                  : score.toFixed(2)}
             </span>
             <Star size={20} fill="#FFD700" color="#FFD700" />
           </div>
